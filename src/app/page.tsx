@@ -16,6 +16,7 @@ export default function Home() {
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastPolishedRef = useRef("");
+  const activeEntryIdRef = useRef<string | null>(null);
 
   const loadEntries = useCallback(async () => {
     try {
@@ -40,16 +41,25 @@ export default function Home() {
       const res = await fetch("/api/polish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, entryId: activeEntryIdRef.current }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error ?? "Failed to generate insight");
       }
       const data = await res.json();
-      setPolishedText(data.entry.polishedText);
+      const entry: Entry = data.entry;
+      setPolishedText(entry.polishedText);
       lastPolishedRef.current = text;
-      setEntries((prev) => [data.entry, ...prev]);
+
+      const wasUpdate = activeEntryIdRef.current === entry.id;
+      activeEntryIdRef.current = entry.id;
+
+      setEntries((prev) =>
+        wasUpdate
+          ? prev.map((e) => (e.id === entry.id ? entry : e))
+          : [entry, ...prev]
+      );
       setStatus("saved");
     } catch (err) {
       setStatus("error");
@@ -64,7 +74,15 @@ export default function Home() {
     if (timerRef.current) clearTimeout(timerRef.current);
 
     const trimmed = value.trim();
-    if (!trimmed || trimmed === lastPolishedRef.current.trim()) {
+    if (!trimmed) {
+      // Panel dikosongkan — mulai catatan baru berikutnya, bukan revisi entri lama.
+      activeEntryIdRef.current = null;
+      lastPolishedRef.current = "";
+      setStatus("idle");
+      return;
+    }
+
+    if (trimmed === lastPolishedRef.current.trim()) {
       setStatus("idle");
       return;
     }
@@ -80,6 +98,16 @@ export default function Home() {
     const trimmed = rawText.trim();
     if (!trimmed) return;
     runPolish(trimmed);
+  };
+
+  const handleNewNote = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    activeEntryIdRef.current = null;
+    lastPolishedRef.current = "";
+    setRawText("");
+    setPolishedText("");
+    setStatus("idle");
+    setErrorMessage("");
   };
 
   useEffect(() => {
@@ -99,7 +127,17 @@ export default function Home() {
 
       <main className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-px bg-gray-200">
         <section className="bg-white p-4 flex flex-col">
-          <h2 className="text-sm font-medium text-gray-500 mb-2">Catatan mentah</h2>
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-sm font-medium text-gray-500">Catatan mentah</h2>
+            <button
+              type="button"
+              onClick={handleNewNote}
+              disabled={!rawText.trim() && !polishedText}
+              className="text-xs px-3 py-1 rounded-md border border-gray-300 text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+            >
+              Catatan Baru
+            </button>
+          </div>
           <textarea
             className="flex-1 min-h-[300px] w-full resize-none border rounded-md p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
             placeholder="Tulis apa saja di sini... (nama dokter, tanggal, konteks boleh disebut bebas dalam teks)"
@@ -143,7 +181,10 @@ export default function Home() {
             {entries.map((entry) => (
               <li key={entry.id} className="border rounded-md p-3">
                 <p className="text-xs text-gray-400 mb-1">
-                  {new Date(entry.createdAt).toLocaleString()}
+                  Dibuat: {new Date(entry.createdAt).toLocaleString()}
+                  {entry.updatedAt && entry.updatedAt !== entry.createdAt && (
+                    <> &middot; Direvisi: {new Date(entry.updatedAt).toLocaleString()}</>
+                  )}
                 </p>
                 <p className="text-sm whitespace-pre-wrap">{entry.polishedText}</p>
                 <details className="mt-1">
