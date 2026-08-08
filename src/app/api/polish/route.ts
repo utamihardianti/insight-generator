@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "text is required" }, { status: 400 });
   }
 
-  const polishedText = await polishNote(text);
+  const result = await polishNote(text);
   const now = new Date().toISOString();
   const redis = getRedis();
 
@@ -25,7 +25,11 @@ export async function POST(request: Request) {
       const updated: Entry = {
         ...existing[index],
         rawText: text,
-        polishedText,
+        polishedText: result.polishedText,
+        doctorName: result.doctorName,
+        hospital: result.hospital,
+        topic: result.topic,
+        actionToDo: result.actionToDo,
         updatedAt: now,
       };
       await redis.lset(ENTRIES_KEY, index, updated);
@@ -36,7 +40,11 @@ export async function POST(request: Request) {
   const entry: Entry = {
     id: randomUUID(),
     rawText: text,
-    polishedText,
+    polishedText: result.polishedText,
+    doctorName: result.doctorName,
+    hospital: result.hospital,
+    topic: result.topic,
+    actionToDo: result.actionToDo,
     createdAt: now,
     updatedAt: now,
   };
