@@ -110,6 +110,25 @@ export default function Home() {
     setErrorMessage("");
   };
 
+  const handleDeleteEntry = async (id: string) => {
+    const confirmed = window.confirm(
+      "Hapus entri ini dari Riwayat? Tindakan ini tidak bisa dibatalkan."
+    );
+    if (!confirmed) return;
+
+    try {
+      const res = await fetch(`/api/entries/${id}`, { method: "DELETE" });
+      if (!res.ok) return;
+      setEntries((prev) => prev.filter((e) => e.id !== id));
+      if (activeEntryIdRef.current === id) {
+        activeEntryIdRef.current = null;
+        lastPolishedRef.current = "";
+      }
+    } catch {
+      // ignore, user can retry
+    }
+  };
+
   useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -173,19 +192,36 @@ export default function Home() {
       </main>
 
       <section className="border-t px-6 py-4">
-        <h2 className="text-sm font-medium text-gray-500 mb-3">Riwayat</h2>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-medium text-gray-500">Riwayat</h2>
+          <a
+            href="/api/export"
+            className="text-xs px-3 py-1 rounded-md border border-green-500 text-green-600 hover:bg-green-50"
+          >
+            Export to Excel
+          </a>
+        </div>
         {entries.length === 0 ? (
           <p className="text-sm text-gray-400">Belum ada entri tersimpan.</p>
         ) : (
           <ul className="space-y-3 max-h-[40vh] overflow-y-auto">
             {entries.map((entry) => (
               <li key={entry.id} className="border rounded-md p-3">
-                <p className="text-xs text-gray-400 mb-1">
-                  Dibuat: {new Date(entry.createdAt).toLocaleString()}
-                  {entry.updatedAt && entry.updatedAt !== entry.createdAt && (
-                    <> &middot; Direvisi: {new Date(entry.updatedAt).toLocaleString()}</>
-                  )}
-                </p>
+                <div className="flex items-start justify-between gap-2 mb-1">
+                  <p className="text-xs text-gray-400">
+                    Dibuat: {new Date(entry.createdAt).toLocaleString()}
+                    {entry.updatedAt && entry.updatedAt !== entry.createdAt && (
+                      <> &middot; Direvisi: {new Date(entry.updatedAt).toLocaleString()}</>
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteEntry(entry.id)}
+                    className="text-xs text-red-500 hover:underline shrink-0"
+                  >
+                    Hapus
+                  </button>
+                </div>
                 <p className="text-sm whitespace-pre-wrap">{entry.polishedText}</p>
                 <details className="mt-1">
                   <summary className="text-xs text-gray-400 cursor-pointer">
