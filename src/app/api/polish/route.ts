@@ -4,6 +4,8 @@ import { getRedis, ENTRIES_KEY } from "@/lib/redis";
 import { polishNote } from "@/lib/anthropic";
 import type { Entry } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request: Request) {
   const { text } = await request.json();
 
