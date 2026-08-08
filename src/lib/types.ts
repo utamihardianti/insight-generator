@@ -3,4 +3,5 @@ export type Entry = {
   rawText: string;
   polishedText: string;
   createdAt: string;
+  updatedAt: string;
 };

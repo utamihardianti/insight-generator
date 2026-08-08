@@ -7,22 +7,41 @@ import type { Entry } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const { text } = await request.json();
+  const { text, entryId } = await request.json();
 
   if (typeof text !== "string" || text.trim().length === 0) {
     return NextResponse.json({ error: "text is required" }, { status: 400 });
   }
 
   const polishedText = await polishNote(text);
+  const now = new Date().toISOString();
+  const redis = getRedis();
+
+  if (typeof entryId === "string" && entryId) {
+    const existing = await redis.lrange<Entry>(ENTRIES_KEY, 0, -1);
+    const index = existing.findIndex((e) => e.id === entryId);
+
+    if (index !== -1) {
+      const updated: Entry = {
+        ...existing[index],
+        rawText: text,
+        polishedText,
+        updatedAt: now,
+      };
+      await redis.lset(ENTRIES_KEY, index, updated);
+      return NextResponse.json({ entry: updated });
+    }
+  }
 
   const entry: Entry = {
     id: randomUUID(),
     rawText: text,
     polishedText,
-    createdAt: new Date().toISOString(),
+    createdAt: now,
+    updatedAt: now,
   };
 
-  await getRedis().lpush(ENTRIES_KEY, entry);
+  await redis.lpush(ENTRIES_KEY, entry);
 
   return NextResponse.json({ entry });
 }
