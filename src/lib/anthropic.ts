@@ -20,7 +20,7 @@ Rules:
 - Rewrite the raw note into a clear, professional, well-structured insight. Fix typos and grammar.
 - Preserve all factual content and any context mentioned in the note (e.g. doctor's name, date, product, specialty), but do not invent details that are not present.
 - Make it actionable: highlight what matters for follow-up or decision-making, not just a restatement of the raw text.
-- Match the language of the input (Indonesian or English).
+- Always write the polished insight in English, regardless of what language the raw note is written in (e.g. Indonesian input still produces an English insight).
 - Keep it concise: a short paragraph, or a few bullet points if that fits the content better.
 - Output only the polished insight text. No preamble, no labels, no markdown headers.`;
 
