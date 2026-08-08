@@ -1,12 +1,18 @@
 import Anthropic from "@anthropic-ai/sdk";
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
+let client: Anthropic | null = null;
 
-if (!apiKey) {
-  throw new Error("Missing ANTHROPIC_API_KEY environment variable.");
+function getAnthropic(): Anthropic {
+  if (client) return client;
+
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) {
+    throw new Error("Missing ANTHROPIC_API_KEY environment variable.");
+  }
+
+  client = new Anthropic({ apiKey });
+  return client;
 }
-
-export const anthropic = new Anthropic({ apiKey });
 
 const SYSTEM_PROMPT = `You are helping a medical advisor turn raw, informal notes from HCP (healthcare provider) conversations into a polished, actionable insight.
 
@@ -19,7 +25,7 @@ Rules:
 - Output only the polished insight text. No preamble, no labels, no markdown headers.`;
 
 export async function polishNote(rawText: string): Promise<string> {
-  const message = await anthropic.messages.create({
+  const message = await getAnthropic().messages.create({
     model: "claude-sonnet-5",
     max_tokens: 1024,
     system: SYSTEM_PROMPT,

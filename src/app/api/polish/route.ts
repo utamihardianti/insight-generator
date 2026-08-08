@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
-import { redis, ENTRIES_KEY } from "@/lib/redis";
+import { getRedis, ENTRIES_KEY } from "@/lib/redis";
 import { polishNote } from "@/lib/anthropic";
 import type { Entry } from "@/lib/types";
 
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     createdAt: new Date().toISOString(),
   };
 
-  await redis.lpush(ENTRIES_KEY, entry);
+  await getRedis().lpush(ENTRIES_KEY, entry);
 
   return NextResponse.json({ entry });
 }
