@@ -75,6 +75,13 @@ export default function Home() {
     }, DEBOUNCE_MS);
   };
 
+  const handleManualPolish = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    const trimmed = rawText.trim();
+    if (!trimmed) return;
+    runPolish(trimmed);
+  };
+
   useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -104,7 +111,17 @@ export default function Home() {
         <section className="bg-white p-4 flex flex-col">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-sm font-medium text-gray-500">Insight polished</h2>
-            <StatusBadge status={status} />
+            <div className="flex items-center gap-3">
+              <StatusBadge status={status} />
+              <button
+                type="button"
+                onClick={handleManualPolish}
+                disabled={!rawText.trim() || status === "polishing"}
+                className="text-xs px-3 py-1 rounded-md border border-blue-400 text-blue-600 hover:bg-blue-50 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+              >
+                Polish Sekarang
+              </button>
+            </div>
           </div>
           <div className="flex-1 min-h-[300px] w-full border rounded-md p-3 text-sm whitespace-pre-wrap bg-gray-50">
             {polishedText || (
