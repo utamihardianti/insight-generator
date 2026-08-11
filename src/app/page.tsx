@@ -10,6 +10,7 @@ type Status = "idle" | "waiting" | "polishing" | "saved" | "error";
 export default function Home() {
   const [rawText, setRawText] = useState("");
   const [polishedText, setPolishedText] = useState("");
+  const [actionToDo, setActionToDo] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -50,6 +51,7 @@ export default function Home() {
       const data = await res.json();
       const entry: Entry = data.entry;
       setPolishedText(entry.polishedText);
+      setActionToDo(entry.actionToDo);
       lastPolishedRef.current = text;
 
       const wasUpdate = activeEntryIdRef.current === entry.id;
@@ -106,6 +108,7 @@ export default function Home() {
     lastPolishedRef.current = "";
     setRawText("");
     setPolishedText("");
+    setActionToDo("");
     setStatus("idle");
     setErrorMessage("");
   };
@@ -181,7 +184,16 @@ export default function Home() {
             </div>
           </div>
           <div className="flex-1 min-h-[300px] w-full border rounded-md p-3 text-sm whitespace-pre-wrap bg-gray-50">
-            {polishedText || (
+            {polishedText ? (
+              <>
+                <p>{polishedText}</p>
+                {actionToDo && actionToDo !== "N/A" && (
+                  <p className="mt-3 pt-3 border-t border-gray-200">
+                    <span className="font-medium">Action to Do:</span> {actionToDo}
+                  </p>
+                )}
+              </>
+            ) : (
               <span className="text-gray-400">Insight akan muncul di sini setelah Anda berhenti mengetik.</span>
             )}
           </div>
