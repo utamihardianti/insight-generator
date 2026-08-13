@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Entry } from "@/lib/types";
 
 const DEBOUNCE_MS = 1500;
+const PENDING_POLL_MS = 5000;
 
 type Status = "idle" | "waiting" | "polishing" | "saved" | "error";
 
@@ -34,6 +35,14 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch on mount
     loadEntries();
   }, [loadEntries]);
+
+  const hasPendingEntries = entries.some((e) => e.insightsStatus !== "done");
+
+  useEffect(() => {
+    if (!hasPendingEntries) return;
+    const interval = setInterval(loadEntries, PENDING_POLL_MS);
+    return () => clearInterval(interval);
+  }, [hasPendingEntries, loadEntries]);
 
   const runPolish = useCallback(async (text: string) => {
     setStatus("polishing");
@@ -138,6 +147,45 @@ export default function Home() {
     };
   }, []);
 
+  const { topicGroups, pendingEntries } = useMemo(() => {
+    const groups = new Map<
+      string,
+      { entry: Entry; insightId: string; insightText: string; createdAt: string }[]
+    >();
+    const pending: Entry[] = [];
+
+    for (const entry of entries) {
+      const insights = entry.insights ?? [];
+      if (entry.insightsStatus !== "done" || insights.length === 0) {
+        pending.push(entry);
+        continue;
+      }
+      for (const insight of insights) {
+        const list = groups.get(insight.topic) ?? [];
+        list.push({
+          entry,
+          insightId: insight.id,
+          insightText: insight.insightText,
+          createdAt: insight.createdAt,
+        });
+        groups.set(insight.topic, list);
+      }
+    }
+
+    const sortedTopics = Array.from(groups.entries())
+      .map(([topic, items]) => ({
+        topic,
+        items: items.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      }))
+      .sort((a, b) => {
+        const latestA = a.items[0]?.createdAt ?? "";
+        const latestB = b.items[0]?.createdAt ?? "";
+        return latestB.localeCompare(latestA);
+      });
+
+    return { topicGroups: sortedTopics, pendingEntries: pending };
+  }, [entries]);
+
   return (
     <div className="flex flex-col min-h-screen">
       <header className="border-b px-6 py-4">
@@ -213,39 +261,84 @@ export default function Home() {
             Export to Excel
           </a>
         </div>
+
         {entries.length === 0 ? (
           <p className="text-sm text-gray-400">Belum ada entri tersimpan.</p>
         ) : (
-          <ul className="space-y-3 max-h-[40vh] overflow-y-auto">
-            {entries.map((entry) => (
-              <li key={entry.id} className="border rounded-md p-3">
-                <div className="flex items-start justify-between gap-2 mb-1">
-                  <p className="text-xs text-gray-400">
-                    Dibuat: {new Date(entry.createdAt).toLocaleString()}
-                    {entry.updatedAt && entry.updatedAt !== entry.createdAt && (
-                      <> &middot; Direvisi: {new Date(entry.updatedAt).toLocaleString()}</>
-                    )}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteEntry(entry.id)}
-                    className="text-xs text-red-500 hover:underline shrink-0"
-                  >
-                    Hapus
-                  </button>
-                </div>
-                <p className="text-sm whitespace-pre-wrap">{entry.polishedText}</p>
-                <details className="mt-1">
-                  <summary className="text-xs text-gray-400 cursor-pointer">
-                    Lihat catatan asli
-                  </summary>
-                  <p className="text-xs text-gray-500 whitespace-pre-wrap mt-1">
-                    {entry.rawText}
-                  </p>
-                </details>
-              </li>
+          <div className="space-y-6 max-h-[60vh] overflow-y-auto">
+            {topicGroups.map((group) => (
+              <div key={group.topic}>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">
+                  {group.topic}
+                </h3>
+                <ul className="space-y-3">
+                  {group.items.map((item) => (
+                    <li key={item.insightId} className="border rounded-md p-3">
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <p className="text-xs text-gray-400">
+                          {new Date(item.createdAt).toLocaleString()}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteEntry(item.entry.id)}
+                          className="text-xs text-red-500 hover:underline shrink-0"
+                        >
+                          Hapus Catatan
+                        </button>
+                      </div>
+                      <p className="text-sm whitespace-pre-wrap">{item.insightText}</p>
+                      <details className="mt-1">
+                        <summary className="text-xs text-gray-400 cursor-pointer">
+                          Lihat catatan asli
+                        </summary>
+                        <p className="text-xs text-gray-500 whitespace-pre-wrap mt-1">
+                          {item.entry.rawText}
+                        </p>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+
+            {pendingEntries.length > 0 && (
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">
+                  Belum Dikelompokkan
+                </h3>
+                <ul className="space-y-3">
+                  {pendingEntries.map((entry) => (
+                    <li key={entry.id} className="border rounded-md p-3">
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <p className="text-xs text-gray-400">
+                          Dibuat: {new Date(entry.createdAt).toLocaleString()}
+                          {entry.insightsStatus !== "done" && (
+                            <> &middot; sedang diproses...</>
+                          )}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteEntry(entry.id)}
+                          className="text-xs text-red-500 hover:underline shrink-0"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                      <p className="text-sm whitespace-pre-wrap">{entry.polishedText}</p>
+                      <details className="mt-1">
+                        <summary className="text-xs text-gray-400 cursor-pointer">
+                          Lihat catatan asli
+                        </summary>
+                        <p className="text-xs text-gray-500 whitespace-pre-wrap mt-1">
+                          {entry.rawText}
+                        </p>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         )}
       </section>
     </div>
